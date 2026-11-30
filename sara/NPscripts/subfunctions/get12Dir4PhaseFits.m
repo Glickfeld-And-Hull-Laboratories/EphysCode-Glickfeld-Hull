@@ -4,21 +4,39 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
     date    = exptStruct.date;
     baseDir    = ['\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_staff\home\' exptStruct.loc];
 
+    doPeakResponse          = 1;
+    doBaselineSubtraction   = 1;
+
     nCells  = size(resp,1);
     nDirs   = size(resp,2);
     nPhas   = size(resp,3);
     nStim   = (nDirs*(nPhas+1));
-    
+
+    nBinsCyc = 50;     % 500 ms per cycle at 10 ms bins
+    binWidth = 0.01;   % seconds per bin
+
+    % Max trials across conditions, to preallocate the per-trial peak arrays
+    maxTrials = max(cellfun(@(x) size(x,1), resp(:)));
+    nT2max    = 2*maxTrials;
+
     % Initialize output arrays
-    avg_resp_dir    = NaN(nCells, nDirs, nPhas, 2, 2); % Last dim: 1 = mean, 2 = SEM
+    avg_resp_dir        = NaN(nCells, nDirs, nPhas, 2, 2); % Last dim: 1 = mean, 2 = SEM
+    avg_resp_dir_f1dc   = NaN(nCells, nDirs, nPhas, 2, 2); % f1+dc, never baseline subtracted
+    avg_resp_dir_f1     = NaN(nCells, nDirs, nPhas, 2, 2); % f1 only
     h_resp          = NaN(nCells, nDirs, nPhas, 2);
     p_resp          = NaN(nCells, nDirs, nPhas, 2);
     trialsperstim   = NaN(nDirs, nPhas, 2);
-    
-    
+
+    peak     = nan(nCells, nDirs, nPhas, 2);   % mean dc + f1
+    f1_all   = nan(nCells, nDirs, nPhas, 2);
+    dc_all   = nan(nCells, nDirs, nPhas, 2);
+    peak_trl    = nan(nCells, nDirs, nPhas, 2, nT2max);  % per-trial peak (for error/stats)
+    peak_trl_f1 = nan(nCells, nDirs, nPhas, 2, nT2max);
+
     mean_base_all = nan(nCells,1);  % Initialize for baseline means
 
-    % Loop over all conditions
+
+% Loop over all conditions
     for ic = 1:nCells
         all_baselines = [];
 
@@ -27,27 +45,66 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
                 for is = 1:2 % Grating/Plaid
                     nTrials                 = size(resp{ic,id,ip,is}, 1);   % Get current condition's trial count
                     trialsperstim(id,ip,is) = nTrials;  % Store trial count for each stimulus condition into a matrix
-    
+
                     if nTrials > 0
-                        % Compute mean and SEM for response period
-                        avg_resp_dir(ic,id,ip,is,1) = mean(sum(resp{ic,id,ip,is}, 2)); % Avg response in Hz
-                        avg_resp_dir(ic,id,ip,is,2) = std(sum(resp{ic,id,ip,is}, 2)) / sqrt(nTrials); % SEM in Hz
-    
+                        if doPeakResponse
+                            nT2 = 2*nTrials;
+
+                            % Split into 2 cycles and stack along the trial dimension
+                            % -> (2*nTrials) x 50
+                            resp_tmp = resp{ic,id,ip,is};
+                            cyc1 = resp_tmp(:,1:nBinsCyc);
+                            cyc2 = resp_tmp(:,nBinsCyc+1:2*nBinsCyc);
+                            data = cat(1, cyc1, cyc2);
+
+                            % NaN-drop and peak_trl assignment
+                            valid = ~any(isnan(data),2);
+                            if any(valid)
+                                idx  = find(valid);            % positions in the 2*nTrials stack
+                                data = data(valid,:) / binWidth;
+
+                                [f1, f1s, dc, dcs] = compf1werr(data);
+
+                                f1_all(ic,id,ip,is) = f1;
+                                dc_all(ic,id,ip,is) = real(dc);
+                                peak(ic,id,ip,is)   = real(dc) + f1;
+                                peak_trl(ic,id,ip,is,idx)    = reshape(real(dcs(:)) + f1s(:), [1 1 1 1 numel(idx)]);
+                                peak_trl_f1(ic,id,ip,is,idx) = reshape(f1s(:), [1 1 1 1 numel(idx)]);
+                            end
+
+                            avg_resp_dir_f1dc(ic,id,ip,is,1) = mean(peak_trl(ic,id,ip,is,1:nT2),5, 'omitnan'); % Average across trial
+                            avg_resp_dir_f1dc(ic,id,ip,is,2) = std(peak_trl(ic,id,ip,is,1:nT2),0,5, 'omitnan')/sqrt(nT2); % SEM
+                            avg_resp_dir_f1(ic,id,ip,is,1)   = mean(peak_trl_f1(ic,id,ip,is,1:nT2),5, 'omitnan');
+                            avg_resp_dir(ic,id,ip,is,:)      = avg_resp_dir_f1dc(ic,id,ip,is,:);
+                        else
+                            % Compute mean and SEM for response period
+                            avg_resp_dir(ic,id,ip,is,1) = mean(sum(resp{ic,id,ip,is}, 2)); % Avg response in Hz
+                            avg_resp_dir(ic,id,ip,is,2) = std(sum(resp{ic,id,ip,is}, 2)) / sqrt(nTrials); % SEM in Hz
+                        end
+
                         % Convert response and baseline data into spike rates (Hz)
-                        resp_cell_trials = sum(resp{ic,id,ip,is}, 2);  % Responses in Hz
+                        if doPeakResponse
+                            % per-trial peak (dc + f1, Hz), averaged over the 2 cycles of each trial
+                            resp_cell_trials = mean(cat(2, squeeze(peak_trl(ic,id,ip,is,1:nTrials)), squeeze(peak_trl(ic,id,ip,is,nTrials+1:nT2))), 2, 'omitnan');
+                            % -> nTrials x 1
+                        else
+                            resp_cell_trials = sum(resp{ic,id,ip,is}, 2) * 1;  % Responses in Hz
+                        end
                         base_cell_trials = sum(base{ic,id,ip,is}, 2) * 5; % Baselines in Hz
 
                         % Collect baseline spike rates for this condition
                         % and append to all other conditions
                         all_baselines    = [all_baselines; base_cell_trials];
-    
+
                         % Perform t-test between response and baseline
                         if is == 1
                             [h_resp(ic,id,ip,is), p_resp(ic,id,ip,is)] = ttest(resp_cell_trials, base_cell_trials, 'tail', 'both', 'alpha', (0.05 / nDirs));
                         end
                     else
                         % Assign NaNs when no trials exist
-                        avg_resp_dir(ic,id,ip,is,:) = NaN;
+                        avg_resp_dir(ic,id,ip,is,:)      = NaN;
+                        avg_resp_dir_f1dc(ic,id,ip,is,:) = NaN;
+                        avg_resp_dir_f1(ic,id,ip,is,:)   = NaN;
                         h_resp(ic,id,ip,is)         = NaN;
                         p_resp(ic,id,ip,is)         = NaN;
                     end
@@ -59,11 +116,14 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
         if ~isempty(all_baselines)
             mean_base_all(ic) = mean(all_baselines);
         end
-    
+
         % Subtract from avg_resp_dir for this cell across all conditions
-        avg_resp_dir(ic,:,:,:,1) = avg_resp_dir(ic,:,:,:,1) - mean_base_all(ic);
+        % (avg_resp_dir_f1dc is left untouched)
+        if doBaselineSubtraction
+            avg_resp_dir(ic,:,:,:,1) = avg_resp_dir(ic,:,:,:,1) - mean_base_all(ic);
+        end
     end
-    
+
 
 
     % Find cells significantly responsive to gratings
@@ -104,7 +164,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
         R_square_all    = phaseModStruct.rsq;
     
 
-    save(fullfile(baseDir, 'Analysis\Neuropixel', date, [mouse '_' date '_fitsSG.mat']), 'resp_ind_dir','nCells','nTrials','nDirs','avg_resp_dir','DSI', 'gDSI', 'plaid_corr','Rp','Rc','Zp','Zc','ZpZcPWdist','yfit_all','amp_hat_all','b_hat_all','sse_all','R_square_all','dir_yfit_all','k1_hat_all','dir_sse_all','dir_R_square_all');
+    save(fullfile(baseDir, 'Analysis\Neuropixel', date, [mouse '_' date '_fitsSG.mat']), 'avg_resp_dir_f1dc', 'resp_ind_dir','nCells','nTrials','nDirs','avg_resp_dir','DSI', 'gDSI', 'plaid_corr','Rp','Rc','Zp','Zc','ZpZcPWdist','yfit_all','amp_hat_all','b_hat_all','sse_all','R_square_all','dir_yfit_all','k1_hat_all','dir_sse_all','dir_R_square_all');
     %save(fullfile(baseDir, 'Analysis\Neuropixel', [date], [date '_' mouse '_respData.mat']), 'resp', 'base', 'avg_resp_dir'); % ,'p_anova_dir','p_anova_plaid'
     save(fullfile(baseDir, 'Analysis\Neuropixel', date, [date '_' mouse '_stimData.mat']), 'resp_cell_trials', 'base_cell_trials', 'trialsperstim','DSI_ind', 'DSI_maxInd', 'resp_ind_dir'); %'p_dir
 

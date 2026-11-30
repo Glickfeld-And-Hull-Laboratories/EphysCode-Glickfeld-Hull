@@ -136,10 +136,10 @@ end
 
 %% omit bad STA cells
 
-omitCells = [1441 1558 1753];
+omitCells = [438 1315 1352 1431 1440 1441 1558 1569 1753 1849 1856];
 
-omitCells = [1441 1558 1753 1015 1438]; 
-cellsIdx_final = setdiff(cellsIdx,omitCells);
+%omitCells = [1441 1558 1753 1015 1438]; 
+g = setdiff(cellsIdx,omitCells);
 
 save( ...
     fullfile( ...
@@ -164,7 +164,7 @@ gratResps           = squeeze(avg_resp_dir_all(cellsIdx,:,1,1,1));
 dirs                = 0:30:330;
 
 % get aligned tuning curves
-[avg_resp_grat, avg_resp_plaid, sem_resp_grat, sem_resp_plaid] = getAlignedGratPlaidTuning(avg_resp_dir_all);
+[avg_resp_grat, avg_resp_plaid, sem_resp_grat, sem_resp_plaid] = getAlignedGratPlaidTuning(avg_resp_dir_f1dc_all);
 x       = [-150:30:180];
 x_rad   = deg2rad(x);
 
@@ -172,6 +172,32 @@ x_rad   = deg2rad(x);
 PCI = (Zp_all-Zc_all);
 phase = [0 90 180 270];
 phase_range = 0:1:359;
+
+% Get normalized plaid spiking responses at preferred direction
+nCells = size(avg_resp_dir_all, 1);
+nDirs  = size(avg_resp_dir_all, 2);
+
+% Dimension 4: 1 = grating, 2 = plaid
+% Dimension 5: 1 = mean,  2 = std
+[gratingRespDir, plaidRespDir, ~, ~] = getAlignedGratPlaidTuning(avg_resp_dir_all);
+
+% Peak grating direction for each cell
+[peakGratingResp, prefDirIdx] = max(gratingRespDir, [], 2);
+
+% Actual preferred direction in degrees
+stimDirs = 0:30:330;
+prefDirDeg = stimDirs(prefDirIdx);
+
+% Extract the four plaid phase responses at that preferred direction
+spk_plaidAmp_all = nan(nCells, 4);
+for ic = 1:nCells
+    spk_plaidAmp_all(ic,:) = squeeze(plaidRespDir(ic, prefDirIdx(ic), :));
+end
+
+% Normalize plaid responses by each cell's peak grating response
+spk_plaidAmp_norm_all = spk_plaidAmp_all ./ peakGratingResp;
+
+
 
 % get data, color lims
 data_all                    =  zscoreSTAs_all;
@@ -203,7 +229,7 @@ for ic = 1:length(cellsIdx)
             clim([-5 5])
             set(gca,'xtick',[]); set(gca,'xticklabel',[])
             set(gca,'ytick',[]); set(gca,'yticklabel',[])
-            subtitle(['STA, pref dir ' num2str(dirs(indDir(ic))) '°'])
+            subtitle(['STA, pref dir ' num2str(dirs(indDir(ic))) '�'])
           subplot(2,2,2)
             imagesc(squeeze(dog_fits_Uncropped(:,:,ic))); hold on
             pbaspect([16 9 1])
@@ -227,14 +253,19 @@ for ic = 1:length(cellsIdx)
         xlabel('Zc'); xlim([-4 8]);
         plotZcZpBorders; axis square; set(gca,'TickDir','out')
     subplot(4,4,11)
-        scatter(phase,PCI(:,iCell),8,'filled'); hold on
+        scatter(phase,PCI(:,iCell),10,'filled'); hold on
         [b_hat_all(iCell,1), amp_hat_all(iCell,1), per_hat_all(iCell,1),pha_hat_all(iCell,1),sse_all(iCell,1),R_square_all(iCell,1)] = sinefit_PCI(deg2rad(phase),PCI(:,iCell));
         yfit_all(iCell,:,1) = b_hat_all(iCell,1)+amp_hat_all(iCell,1).*(sin(2*pi*deg2rad(phase_range)./per_hat_all(iCell,1) + 2.*pi/pha_hat_all(iCell,1)));
         plot(phase_range, yfit_all(iCell,:,1),'k:');
         ylabel('Zp-Zc'); xlabel('Mask phase'); ylim([-7 7])
         xlim([0 360]); xticks([0 180 360]); set(gca,'TickDir','out')
         text(0.05,0.9,sprintf('R^2 = %.2f',R_square_all(iCell,1)),'Units','normalized','FontSize',8)
-
+    subplot(4,4,12)
+        scatter(0:90:270, spk_plaidAmp_norm_all(iCell,:),10,'filled'); hold on
+        ylabel('plaid spk norm'); xlabel('Mask phase'); 
+        %if iCell == 232; ylim([-1 3]); end
+        %if iCell == 1590; ylim([-1 3]); end
+        xlim([0 360]); xticks([0 180 360]); set(gca,'TickDir','out')
     % Append current figure as a new page in the PDF
     exportgraphics(gcf, pdfFile,'ContentType', 'vector','Append', true);
     close(gcf)
@@ -344,10 +375,10 @@ indDoG = ~ismember(cellsIdx,omitCells);
 
 
 stimDirs = 0:30:330;
-y_fits = zeros(360,length(cellsToPlot));
+y_fits = zeros(360,length(cellsIdx));
 dirs = deg2rad(0:1:359);
-for ic = 1:length(cellsToPlot)
-    iCell = exCells(ic);
+for ic = 1:length(cellsIdx)
+    iCell = cellsIdx(ic);
     [b_hat_all(ic,1), k1_hat_all(ic,1), R1_hat_all(ic,1), R2_hat_all(ic,1), u1_hat_all(ic,1), u2_hat_all(ic,1), sse_all(ic,1),R_square_all(ic,1)] = miaovonmisesfit_dir(deg2rad(stimDirs),avg_resp_dir_all(iCell,:,1,1,1));
     dir_yfit_all(:,ic) = b_hat_all(ic,1)+R1_hat_all(ic,1).*exp(k1_hat_all(ic,1).*(cos(dirs-u1_hat_all(ic,1))-1))+R2_hat_all(ic,1).*exp(k1_hat_all(ic,1).*(cos(dirs-u1_hat_all(ic,1))-1));
 end
@@ -364,7 +395,7 @@ xgrid       = ((1:52) - 26.5) * 2; % 52 points, centered, spanning -51 to +51 de
 SF          = 0.05; % plaid grating's spatial frequency
 beta        = 60; % half the angle between the two plaid components
 
-pad   = [];                      % field is 4x bigger in each dimension
+pad   = 4;                      % field is 4x bigger in each dimension
 
 for ic = 1:size(data_all,1)
     prefDir     = dirs(indDir(ic));    % actual direction in degrees, 0-330
@@ -372,7 +403,6 @@ for ic = 1:size(data_all,1)
     RF_dog      = squeeze(data_DoG_all(ic,:,:));
     PO(ic)      = mod(prefDir, 180);   % preferred orientation
 
-    RFup     = interp2(xgrid, ygrid(:), RF, xq, yq(:), 'cubic');
     [PO_fftAll(ic), OSI_fftAll(ic), prefSF(ic)] = estimatePOfromFFT(RF, xgrid, ygrid, [], pad, []);
     [PO_fft(ic), OSI_fft(ic), ~] = estimatePOfromFFT(RF, xgrid, ygrid, SF, pad, []);
     phaseCoh(ic) = estimatePhaseCoherence(RF, xgrid, ygrid, PO_vm(ic), SF, beta);
@@ -381,7 +411,10 @@ for ic = 1:size(data_all,1)
     [PO_dog_fft(ic), OSI_dog_fft(ic), ~, ~, ~, dog_fft_tuning(ic,:)] = estimatePOfromFFT(RF_dog, xgrid, ygrid, SF);
     %print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', ['FFT_prefOri_cell' num2str(ic) '_pad' num2str(pad) '.pdf']), '-dpdf', '-bestfit')
 
-    %if ic==3; stop; end;
+    [prefOri, OSI_powerMinSub(ic), prefSF, R, theta, Rc, thetaC, info] = estimatePOfromFFT_test(RF_dog, xgrid, ygrid, SF, pad, 1, []);
+    print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', ['FFT_test_prefOri_cell' num2str(ic) '_pad' num2str(pad) '.pdf']), '-dpdf', '-bestfit')
+
+    if ic==6; stop; end;
 end
 
 
@@ -433,13 +466,6 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
 
 
 
- figure; 
-    scatter(PO_fftAll,PO_fft)
-    refline(1)
-    xlabel('pref ori at pref SF')
-    ylabel('pref ori at 0.05 SF')
-    set(gca,'FontSize',12)example cell
-
 %% plot FFT for example cells
 
 exCells = [232 1590 1855];
@@ -477,10 +503,10 @@ end
 print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_exampleCells_STAffts.pdf'), '-dpdf', '-bestfit')
 
 %% estimate plaid mod from FFT
-% In a purely linear F1 model, the depth of modulation over a full 360° 
+% In a purely linear F1 model, the depth of modulation over a full 360� 
 % phase sweep depends only on the balance of the two component amplitudes. 
-% The max is A1+A2, the min is |A1−A2|, so depth is min/max. The phase 
-% ∠G1−∠G2 only sets where the peak falls.
+% The max is A1+A2, the min is |A1A2|, so depth is min/max. The phase 
+% G1G2 only sets where the peak falls.
 % 
 % Unmodulated cells will mostly be cells where one component sits far down 
 % the orientation or SF tuning curve (dominant component, little 
@@ -605,31 +631,6 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
     phaseRad  = deg2rad(phaseOffsets);
     phaseFine = deg2rad(0:1:359);
     
-    nCells = size(avg_resp_dir_all, 1);
-    nDirs  = size(avg_resp_dir_all, 2);
-
-
-
-    % Dimension 4: 1 = grating, 2 = plaid
-    % Dimension 5: 1 = mean,  2 = std
-    [gratingRespDir, plaidRespDir, ~, ~] = getAlignedGratPlaidTuning(avg_resp_dir_all);
-
-    % Peak grating direction for each cell
-    [peakGratingResp, prefDirIdx] = max(gratingRespDir, [], 2);
-    
-    % Actual preferred direction in degrees
-    stimDirs = 0:30:330;
-    prefDirDeg = stimDirs(prefDirIdx);
-    
-    % Extract the four plaid phase responses at that preferred direction
-    spk_plaidAmp_all = nan(nCells, 4);
-    for ic = 1:nCells
-        spk_plaidAmp_all(ic,:) = squeeze(plaidRespDir(ic, prefDirIdx(ic), :));
-    end
-
-    
-    % Normalize plaid responses by each cell's peak grating response
-    spk_plaidAmp_norm_all = spk_plaidAmp_all ./ peakGratingResp;
 
     % Fit plaid amplitude as a function of phase (baseline + first-harmonic cosine)
     X     = [ones(4,1),   cos(phaseRad(:)),  sin(phaseRad(:))];
@@ -784,16 +785,33 @@ figure;
         xlabel('STA gOSI (pref SF)')
         % xlim([0 1])
         % ylim([0 1])
+    subplot 335
+        scatter_reg(OSI_powerMinSub(indDoG),PCI_range(cellsIdx(indDoG)),20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc range')
+        xlabel('STA gOSI (0.05)')
+        subtitle('power not mag, min sub')
+        % xlim([0 1])
+        % ylim([0 1])
+    subplot 336
+        scatter_reg(OSI_powerMinSub(indDoG),b_all(cellsIdx(indDoG))',20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc baseline')
+        xlabel('STA gOSI (0.05)')
+        subtitle('power not mag, min sub')
+        % xlim([0 1])
+        % ylim([0 1]) 
+
     subplot 338
         scatter_reg(gOSI_all(cellsIdx(indDoG)),PCI_range(cellsIdx(indDoG)),20)
         set(gca,'TickDir','out'); axis square; box off
         ylabel('Zp-Zc range')
-        xlabel('STA gOSI spiking')
+        xlabel('gOSI spiking')
     subplot 339
         scatter_reg(gOSI_all(cellsIdx(indDoG)),b_all(cellsIdx(indDoG))',20)
         set(gca,'TickDir','out'); axis square; box off
         ylabel('Zp-Zc baseline')
-        xlabel('STA gOSI spiking')
+        xlabel('gOSI spiking')
 print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_summary_gOSIFFT_ZmeanZmod.pdf'), '-dpdf', '-bestfit')
     
 

@@ -6,7 +6,7 @@ function [DSIstruct] = getDSIstruct_new(avg_resp_dir)
     nCells  = size(avg_resp_dir,1);
     nDir    = size(avg_resp_dir,2);
 
-    angs = 0:30:330;
+    angs = (0:nDir-1) * (360/nDir);    % 0:22.5:337.5 for 16 dirs
 
     for iCell = 1:nCells
         % Pref null DSI
