@@ -53,6 +53,13 @@ L4bot_all = [];
 
 resp_ind_dir_all = [];
 avg_resp_dir_all = [];
+avg_resp_dir_f1dc_all = [];
+avg_resp_dir_f1_all = [];
+avg_resp_dir_dc_all = [];
+avg_resp_dir_phaseSwap_all = [];
+
+f1_all_N = [];
+dc_all_N = [];
 
 ind_sigRF_all = [];
 totalSpikesUsed_all = [];
@@ -94,6 +101,7 @@ bottomOfBrainDepth(15)  = -1500; %31
 expts = [13 18 19 20 21 22 23 24 25 26 27 28 29 30 31];
 
 start=1;
+fprintf(['Starting NP summary script... \n' num2str(length(expts)) ' experiments in list... \n' ])
 for iexp                = expts   
     mouse               = expt(iexp).mouse;
     mouse_list          = strvcat(mouse_list, mouse);
@@ -204,6 +212,14 @@ for iexp                = expts
 
     resp_ind_dir_all            = [resp_ind_dir_all; totCells+resp_ind_dir];
     avg_resp_dir_all            = [avg_resp_dir_all; avg_resp_dir];
+    avg_resp_dir_f1dc_all       = [avg_resp_dir_f1dc_all; avg_resp_dir_f1dc];
+    avg_resp_dir_f1_all         = [avg_resp_dir_f1_all; avg_resp_dir_f1];
+    avg_resp_dir_dc_all         = [avg_resp_dir_dc_all; avg_resp_dir_dc];
+    avg_resp_dir_phaseSwap_all       = [avg_resp_dir_phaseSwap_all; avg_resp_dir_phaseSwap];
+
+    f1_all_N = [f1_all_N; f1_all];
+    dc_all_N = [dc_all_N; dc_all];
+
 
     % analyze RF locations per experiment 
         ind_RF = find(ind_sigRF>0);
@@ -231,9 +247,10 @@ for iexp                = expts
     %             subtitle('st dev')
     %             rectangle('Position',[(stimAz+52)-r, (stimEl+29)-r, D, D],'Curvature',[1 1], 'EdgeColor','k', 'LineWidth',1.5);
     % print(fullfile(['\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\sara\Analysis\Neuropixel\', date, [ '\' date '-' mouse '_RFpopulationCenterAlignment.pdf']]),'-dpdf','-bestfit');
-start=start+1;
+    start=start+1;
 end
 
+fprintf('Saving output... \n')
 
 totalCells = totCells+nCells;
 ind = intersect(resp_ind_dir_all, find(DSI_all>.5));
@@ -288,12 +305,19 @@ save(...
         'L4top_all', ...
         'L4bot_all', ...
         'resp_ind_dir_all', ...
+        'avg_resp_dir_f1dc_all', ...
+        'avg_resp_dir_f1_all', ...
+        'avg_resp_dir_dc_all', ...
+        'avg_resp_dir_phaseSwap_all', ...
         'avg_resp_dir_all', ...
+        'f1_all_N', ...
+        'dc_all_N', ...
         'totalCells', ...
         'mouse_list', ...
         'expts' ...
 )
 
+fprintf('Done. \n')
 
 %%
 % ====================================

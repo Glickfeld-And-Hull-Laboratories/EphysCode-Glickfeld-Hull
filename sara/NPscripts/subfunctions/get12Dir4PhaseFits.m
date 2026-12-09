@@ -23,6 +23,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
     avg_resp_dir        = NaN(nCells, nDirs, nPhas, 2, 2); % Last dim: 1 = mean, 2 = SEM
     avg_resp_dir_f1dc   = NaN(nCells, nDirs, nPhas, 2, 2); % f1+dc, never baseline subtracted
     avg_resp_dir_f1     = NaN(nCells, nDirs, nPhas, 2, 2); % f1 only
+    avg_resp_dir_dc     = NaN(nCells, nDirs, nPhas, 2, 2); % dc only, never baseline subtracted
     h_resp          = NaN(nCells, nDirs, nPhas, 2);
     p_resp          = NaN(nCells, nDirs, nPhas, 2);
     trialsperstim   = NaN(nDirs, nPhas, 2);
@@ -32,6 +33,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
     dc_all   = nan(nCells, nDirs, nPhas, 2);
     peak_trl    = nan(nCells, nDirs, nPhas, 2, nT2max);  % per-trial peak (for error/stats)
     peak_trl_f1 = nan(nCells, nDirs, nPhas, 2, nT2max);
+    peak_trl_dc = nan(nCells, nDirs, nPhas, 2, nT2max);
 
     mean_base_all = nan(nCells,1);  % Initialize for baseline means
 
@@ -70,12 +72,14 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
                                 peak(ic,id,ip,is)   = real(dc) + f1;
                                 peak_trl(ic,id,ip,is,idx)    = reshape(real(dcs(:)) + f1s(:), [1 1 1 1 numel(idx)]);
                                 peak_trl_f1(ic,id,ip,is,idx) = reshape(f1s(:), [1 1 1 1 numel(idx)]);
+                                peak_trl_dc(ic,id,ip,is,idx) = reshape(real(dcs(:)), [1 1 1 1 numel(idx)]);
                             end
 
                             avg_resp_dir_f1dc(ic,id,ip,is,1) = mean(peak_trl(ic,id,ip,is,1:nT2),5, 'omitnan'); % Average across trial
                             avg_resp_dir_f1dc(ic,id,ip,is,2) = std(peak_trl(ic,id,ip,is,1:nT2),0,5, 'omitnan')/sqrt(nT2); % SEM
                             avg_resp_dir_f1(ic,id,ip,is,1)   = mean(peak_trl_f1(ic,id,ip,is,1:nT2),5, 'omitnan');
-                            avg_resp_dir(ic,id,ip,is,:)      = avg_resp_dir_f1dc(ic,id,ip,is,:);
+                            avg_resp_dir_dc(ic,id,ip,is,1)   = mean(peak_trl_dc(ic,id,ip,is,1:nT2),5, 'omitnan');
+                            avg_resp_dir(ic,id,ip,is,:)      = avg_resp_dir_dc(ic,id,ip,is,:);   % was _f1dc
                         else
                             % Compute mean and SEM for response period
                             avg_resp_dir(ic,id,ip,is,1) = mean(sum(resp{ic,id,ip,is}, 2)); % Avg response in Hz
@@ -105,6 +109,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
                         avg_resp_dir(ic,id,ip,is,:)      = NaN;
                         avg_resp_dir_f1dc(ic,id,ip,is,:) = NaN;
                         avg_resp_dir_f1(ic,id,ip,is,:)   = NaN;
+                        avg_resp_dir_dc(ic,id,ip,is,:)   = NaN;
                         h_resp(ic,id,ip,is)         = NaN;
                         p_resp(ic,id,ip,is)         = NaN;
                     end
@@ -125,6 +130,67 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
     end
 
 
+    % Phase-swapped plaid surrogate: avg_resp_dir_phaseSwap
+    % Gratings (is=1): copied unchanged from avg_resp_dir (phase 1 only).
+    % Plaids   (is=2): trials of each original phase, in presentation order, are
+    %                  dealt round-robin into nPhas disjoint groups (start group
+    %                  shifted by one per original phase). New phase k = group k
+    %                  from every original phase, pooled as RAW waveforms.
+    %                  F1/DC are then taken on the pooled trial-average.
+    avg_resp_dir_phaseSwap = NaN(nCells, nDirs, nPhas, 2, 2);   % 1=mean, 2=SEM
+    
+    % Gratings: identical to the original (already baseline subtracted)
+    avg_resp_dir_phaseSwap(:,:,1,1,:) = avg_resp_dir(:,:,1,1,:);
+    
+    is = 2;   % plaids
+    for ic = 1:nCells
+        for id = 1:nDirs
+            pooledRaw = cell(1, nPhas);   % pooledRaw{k} = nTrials_k x (2*nBinsCyc) raw spike counts
+    
+            for ip = 1:nPhas
+                resp_tmp = resp{ic,id,ip,is};
+                n = size(resp_tmp, 1);
+                if n == 0, continue; end
+    
+                % Group label from the ORIGINAL trial position, rotated by original phase
+                grp = mod((0:n-1)' + (ip-1), nPhas) + 1;
+    
+                for k = 1:nPhas
+                    pooledRaw{k} = [pooledRaw{k}; resp_tmp(grp == k, :)];
+                end
+            end
+    
+            for k = 1:nPhas
+                if isempty(pooledRaw{k}), continue; end
+    
+                % Split into 2 cycles and stack, same as the main analysis
+                cyc1 = pooledRaw{k}(:, 1:nBinsCyc);
+                cyc2 = pooledRaw{k}(:, nBinsCyc+1:2*nBinsCyc);
+                data = cat(1, cyc1, cyc2);
+    
+                valid = ~any(isnan(data), 2);
+                if ~any(valid), continue; end
+                data = data(valid,:) / binWidth;
+    
+                % F1/DC of the trial-averaged waveform (swap happens BEFORE this)
+                [f1, f1s, dc, dcs] = compf1werr(data);
+    
+                avg_resp_dir_phaseSwap(ic,id,k,is,1) = real(dc) + f1;
+    
+                % SEM from per-cycle values (projected onto the pooled mean phase)
+                nValid = size(data,1);
+                if nValid > 1
+                    peak_swap = real(dcs(:)) + f1s(:);
+                    avg_resp_dir_phaseSwap(ic,id,k,is,2) = std(peak_swap) / sqrt(nValid);
+                end
+            end
+        end
+    
+        % Baseline subtraction for the plaid means only (gratings already done above)
+        if doBaselineSubtraction
+            avg_resp_dir_phaseSwap(ic,:,:,2,1) = avg_resp_dir_phaseSwap(ic,:,:,2,1) - mean_base_all(ic);
+        end
+    end
 
     % Find cells significantly responsive to gratings
     resp_ind_dir = find(sum(h_resp(:,:,1,1), 2)); 
@@ -164,7 +230,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
         R_square_all    = phaseModStruct.rsq;
     
 
-    save(fullfile(baseDir, 'Analysis\Neuropixel', date, [mouse '_' date '_fitsSG.mat']), 'avg_resp_dir_f1dc', 'resp_ind_dir','nCells','nTrials','nDirs','avg_resp_dir','DSI', 'gDSI', 'plaid_corr','Rp','Rc','Zp','Zc','ZpZcPWdist','yfit_all','amp_hat_all','b_hat_all','sse_all','R_square_all','dir_yfit_all','k1_hat_all','dir_sse_all','dir_R_square_all');
+    save(fullfile(baseDir, 'Analysis\Neuropixel', date, [mouse '_' date '_fitsSG.mat']), 'avg_resp_dir_f1dc', 'avg_resp_dir_f1', 'avg_resp_dir_dc', 'avg_resp_dir_phaseSwap', 'f1_all', 'dc_all', 'resp_ind_dir','nCells','nTrials','nDirs','avg_resp_dir','DSI', 'gDSI', 'plaid_corr','Rp','Rc','Zp','Zc','ZpZcPWdist','yfit_all','amp_hat_all','b_hat_all','sse_all','R_square_all','dir_yfit_all','k1_hat_all','dir_sse_all','dir_R_square_all');
     %save(fullfile(baseDir, 'Analysis\Neuropixel', [date], [date '_' mouse '_respData.mat']), 'resp', 'base', 'avg_resp_dir'); % ,'p_anova_dir','p_anova_plaid'
     save(fullfile(baseDir, 'Analysis\Neuropixel', date, [date '_' mouse '_stimData.mat']), 'resp_cell_trials', 'base_cell_trials', 'trialsperstim','DSI_ind', 'DSI_maxInd', 'resp_ind_dir'); %'p_dir
 

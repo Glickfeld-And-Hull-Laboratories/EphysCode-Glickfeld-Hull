@@ -139,7 +139,7 @@ end
 omitCells = [438 1315 1352 1431 1440 1441 1558 1569 1753 1849 1856];
 
 %omitCells = [1441 1558 1753 1015 1438]; 
-g = setdiff(cellsIdx,omitCells);
+cellsIdx_final = setdiff(cellsIdx,omitCells);
 
 save( ...
     fullfile( ...
@@ -151,6 +151,7 @@ save( ...
         'randDirFourPhase', ...
         'mouse_RFs', ...
         'final_RFindices.mat'), ...
+     'results', ...
      'cellsIdx', ...
      'dog_fits_Uncropped',...
     'cellsIdx_final');
@@ -229,7 +230,7 @@ for ic = 1:length(cellsIdx)
             clim([-5 5])
             set(gca,'xtick',[]); set(gca,'xticklabel',[])
             set(gca,'ytick',[]); set(gca,'yticklabel',[])
-            subtitle(['STA, pref dir ' num2str(dirs(indDir(ic))) '�'])
+            subtitle(['STA, pref dir ' num2str(dirs(indDir(ic))) ''])
           subplot(2,2,2)
             imagesc(squeeze(dog_fits_Uncropped(:,:,ic))); hold on
             pbaspect([16 9 1])
@@ -411,10 +412,10 @@ for ic = 1:size(data_all,1)
     [PO_dog_fft(ic), OSI_dog_fft(ic), ~, ~, ~, dog_fft_tuning(ic,:)] = estimatePOfromFFT(RF_dog, xgrid, ygrid, SF);
     %print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', ['FFT_prefOri_cell' num2str(ic) '_pad' num2str(pad) '.pdf']), '-dpdf', '-bestfit')
 
-    [prefOri, OSI_powerMinSub(ic), prefSF, R, theta, Rc, thetaC, info] = estimatePOfromFFT_test(RF_dog, xgrid, ygrid, SF, pad, 1, []);
-    print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', ['FFT_test_prefOri_cell' num2str(ic) '_pad' num2str(pad) '.pdf']), '-dpdf', '-bestfit')
-
-    if ic==6; stop; end;
+    [prefOri, OSI_powerMinSub(ic), prefSF, R, theta, Rc, thetaC, info] = estimatePOfromFFT_test(RF_dog, xgrid, ygrid, SF, pad, 0, []);
+    % print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', ['FFT_test_prefOri_cell' num2str(ic) '_pad' num2str(pad) '.pdf']), '-dpdf', '-bestfit')
+    % 
+    % if ic==6; stop; end;
 end
 
 
@@ -503,7 +504,7 @@ end
 print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_exampleCells_STAffts.pdf'), '-dpdf', '-bestfit')
 
 %% estimate plaid mod from FFT
-% In a purely linear F1 model, the depth of modulation over a full 360� 
+% In a purely linear F1 model, the depth of modulation over a full 360 
 % phase sweep depends only on the balance of the two component amplitudes. 
 % The max is A1+A2, the min is |A1A2|, so depth is min/max. The phase 
 % G1G2 only sets where the peak falls.
@@ -514,7 +515,7 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
 % separate these.
 
 % Setup
-    doPlot = 1;
+    doPlot = 0;
     
     if doPlot
         pdfDir = fullfile(dirBase, 'sara', 'Analysis', 'Neuropixel','CrossOri','randDirFourPhase','mouse_RFs');
@@ -567,6 +568,7 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
         %if ic==2; stop ; end
     end
     fft_plaidAmp_range = range(plaidAmp_all,2);
+    fft_plaidAmp_mean = mean(plaidAmp_all,2);
 
 % Jayden value
     nonPrefAmps = [nonprefAmp_plus_all, nonprefAmp_minus_all];
@@ -650,70 +652,172 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
     R2_plaid_spk  = 1 - sse_plaid_spk ./ sst;
     R2_plaid_spk(sst == 0) = nan;
 
+% Jayden value from spiking data
+    stimDirs = 0:30:330;                 % don't overwrite with the deg2rad(0:359) 'dirs' used later
+    nStep    = 120/30;                   % compAngle / direction spacing = 4 steps
+    nDirs    = numel(stimDirs);
+    nCells   = numel(cellsIdx);
+
+    nonprefSpk_plus  = nan(nCells,1);
+    nonprefSpk_minus = nan(nCells,1);
+
+    for ic = 1:nCells
+        iCell = cellsIdx(ic);                           % use the same cell indexing as avg_resp_dir_all
+        resp  = squeeze(avg_resp_dir_all(iCell,:,1,1,1));   % 1 x 12 mean response per direction
+        % resp = resp - baseline;                       % baseline-subtract if not already done
+
+        i0     = indDir(ic);                            % index of preferred direction
+        iPlus  = mod(i0-1 + nStep, nDirs) + 1;          % PO+120
+        iMinus = mod(i0-1 - nStep, nDirs) + 1;          % PO-120
+
+        refAmp = resp(i0);                              % pref grating response (same normalization as the FFT)
+        nonprefSpk_plus(ic)  = resp(iPlus)  / refAmp;   % nonpref comp of the PO+60 plaid
+        nonprefSpk_minus(ic) = resp(iMinus) / refAmp;   % nonpref comp of the PO-60 plaid
+    end
+
+    nonPrefAmps_spk = [nonprefSpk_plus, nonprefSpk_minus];
+    jay_spk    = min(nonPrefAmps_spk,[],2);
+    jayinv_spk = max(nonPrefAmps_spk,[],2);
+
+
+
+% FFT-based plaid modulation using RF (smoothed) instead of RF_dog
+    nCells_RF = size(data_all,1);
+    plaidAmp_all_RF       = nan(nCells_RF,4);
+    plaidAmp_plus_all_RF  = nan(nCells_RF,4);
+    plaidAmp_minus_all_RF = nan(nCells_RF,4);
+    nonprefAmp_plus_RF    = nan(nCells_RF,1);
+    nonprefAmp_minus_RF   = nan(nCells_RF,1);
+
+    for ic = 1:nCells_RF
+        RF      = medfilt2(imgaussfilt(squeeze(data_all(ic,:,:)),1));
+        prefOri = PO_vm(cellsIdx(ic));
+        opts    = struct('prefOri', prefOri, 'insetYLim', 2);
+
+        % ~ for unused outputs so 'dirs' and other variables aren't overwritten
+        [~, ~, ~, ~, ~, AplaidPrefOri, AplaidPrefOriPlus, AplaidPrefOriMinus, S] = estimatePlaidModFromFFT(RF, xgrid, ygrid, SF, [], [], [], 0, opts);
+
+        plaidAmp_all_RF(ic,:)       = AplaidPrefOri;
+        plaidAmp_plus_all_RF(ic,:)  = AplaidPrefOriPlus;
+        plaidAmp_minus_all_RF(ic,:) = AplaidPrefOriMinus;
+        nonprefAmp_plus_RF(ic)      = S.AnonPrefPlus;
+        nonprefAmp_minus_RF(ic)     = S.AnonPrefMinus;
+    end
+
+    % Values to plot
+    fft_plaidAmp_range_RF = range(plaidAmp_all_RF,2);
+    fft_plaidAmp_mean_RF  = mean(plaidAmp_all_RF,2);
+
+    nonPrefAmps_RF = [nonprefAmp_plus_RF, nonprefAmp_minus_RF];
+    jay_RF         = min(nonPrefAmps_RF,[],2);
+    jayinv_RF      = max(nonPrefAmps_RF,[],2);
+
+    % Baseline of the cosine fit at PO (same design matrix as above)
+    phaseRad = deg2rad([0 90 180 270]);
+    X        = [ones(4,1), cos(phaseRad(:)), sin(phaseRad(:))];
+    beta_RF  = X \ plaidAmp_all_RF(1:nCells_RF,:).';   % 3 x nCells
+    b_plaid_all_RF = beta_RF(1,:).';
+
 
 Plaid_spk_range = range(spk_plaidAmp_norm_all,2);
 PCI_all = Zp_all - Zc_all;
-PCI_range = range(PCI_all,1);
+PCI_range = range(PCI_all,1)';
 
 
+idx = sub2ind(size(F1F0_all), (1:size(F1F0_all,1))', DSI_prefdir(:));
+pref_F1F0 = F1F0_all(idx);
+indF1F0   = pref_F1F0(cellsIdx) > 1;       % length(cellsIdx) x 1, logical
 
+% combined: not omitted AND pref F1/F0 > 1
+indDoG_F1 = indDoG & indF1F0;   % AND = intersection (true only if both true)
+
+figure;
+subplot 221
+    histogram(pref_F1F0(ind_mouseEphys),0:0.2:2,'Normalization','probability','DisplayStyle','stairs'); hold on
+    histogram(pref_F1F0(cellsIdx(indDoG)),0:0.2:2,'Normalization','probability','DisplayStyle','stairs')
+    box off; set(gca,'TickDir','out')
+    sgtitle('blue = included cells, orange = good RF & fit')
+    ylim([0 0.25])
+    ylabel('fraction of cells')
+    xlabel('f1/f0')
+    xline(1)
 
 figure;
     subplot 331
-        scatter_reg(fft_plaidAmp_range,PCI_range(cellsIdx)',10)
+        scatter_reg(fft_plaidAmp_range(indDoG),PCI_range(cellsIdx(indDoG))',10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         xlabel('plaid amp range (PO FFT)')
         ylabel('Zp-Zc range')
      subplot 332
-        scatter_reg(fft_plaidAmp_range,Plaid_spk_range(cellsIdx),10)
+        scatter_reg(fft_plaidAmp_range(indDoG),Plaid_spk_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         xlabel('plaid amp range (PO FFT)')
         ylabel('plaid resp range (PO spk)')       
-
     subplot 333
-        scatter_reg(b_plaid_all,b_all(cellsIdx),10)
+        scatter_reg(b_plaid_all(indDoG),b_all(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc baseline')
         xlabel('plaid amp baseline(PO FFT)')
     subplot 334
-        scatter_reg(b_plaid_all,b_plaid_spk(cellsIdx),10)
+        scatter_reg(b_plaid_all(indDoG),b_plaid_spk(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('plaid spk amp baseline (PO spk)')
         xlabel('plaid amp baseline (PO FFT)')
         subtitle('baseline')
     subplot 335
-        scatter_reg(R_plaid_spk(cellsIdx),amp_all(cellsIdx),10)
+        scatter_reg(R_plaid_spk(cellsIdx(indDoG)),amp_all(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc amplitude')
         xlabel('mod in plaid spk amp (PO spk)')
     subplot 336
-        scatter_reg(R_plaid_spk(cellsIdx),PCI_range(cellsIdx)',10)
+        scatter_reg(R_plaid_spk(cellsIdx(indDoG)),PCI_range(cellsIdx(indDoG))',10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc range')
         xlabel('mod in plaid spk amp (PO spk)')
     subplot 337
-        scatter_reg(b_plaid_spk(cellsIdx),b_all(cellsIdx),10)
+        scatter_reg(b_plaid_spk(cellsIdx(indDoG)),b_all(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc baseline')
         xlabel('plaid spk amp baseline (PO spk)')
     subplot 338
-        scatter_reg(amp_all(cellsIdx),R_plaid_60_avg,10)
+        scatter_reg(amp_all(cellsIdx(indDoG)),R_plaid_60_avg(indDoG),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         xlabel('Zp-Zc amplitude')
         ylabel('mod in plaid amp mean(PO+60)')
     subplot 339
-        scatter_reg(amp_all(cellsIdx),R_plaid_60_max,10)
+        scatter_reg(amp_all(cellsIdx(indDoG)),R_plaid_60_max(indDoG),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         xlabel('Zp-Zc amplitude')
         ylabel('mod in plaid amp max(PO+60)')
 print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_linearAmplitude.pdf'), '-dpdf', '-bestfit')
 
 
-figure; subplot 211
-        scatter(PCI_range(cellsIdx)',amp_all(cellsIdx),7,'filled'); hold on
-        refline(1)
-        xlabel('range')
-        ylabel('fit amp')
+
+figure;
+    subplot 331
+        scatter_reg(fft_plaidAmp_range_RF(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        xlabel('plaid amp range (PO FFT)')
+        ylabel('Zp-Zc range')
+     subplot 332
+        scatter_reg(fft_plaidAmp_range_RF(indDoG),Plaid_spk_range(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        xlabel('plaid amp range (PO FFT)')
+        ylabel('plaid resp range (PO spk)')       
+    subplot 333
+        scatter_reg(b_plaid_all_RF(indDoG),b_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc baseline')
+        xlabel('plaid amp baseline(PO FFT)')
+    subplot 334
+        scatter_reg(b_plaid_all_RF(indDoG),b_plaid_spk(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('plaid spk amp baseline (PO spk)')
+        xlabel('plaid amp baseline (PO FFT)')
+        subtitle('baseline')
+print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_linearAmplitude_RF.pdf'), '-dpdf', '-bestfit')
+
+
 
 
 figure;
@@ -756,11 +860,128 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
 
 
 
+
+
+figure;
+    subplot(3,4,1)
+        scatter_reg(jay(indDoG),fft_plaidAmp_range(indDoG),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT pref dir range')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,2)
+        scatter_reg(jay(indDoG),fft_plaidAmp_mean(indDoG),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT pref dir mean')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,3)
+        scatter_reg(jay(indDoG),OSI_dog_fftAll(indDoG)',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT gOSI pref')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,4)
+        scatter_reg(jay(indDoG),OSI_dog_fft(indDoG)',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT gOSI 0.05')
+        xlabel('FFT min(c1,c2)/A')
+
+    subplot(3,4,5)
+        scatter_reg(jay_spk(indDoG),Plaid_spk_range(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Spk pref dir range')
+        xlabel('Spk min(c1,c2)/A')
+    subplot(3,4,6)
+        scatter_reg(jay_spk(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc range')
+        xlabel('Spk min(c1,c2)/A')
+    subplot(3,4,7)
+        scatter_reg(jay_spk(indDoG),b_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc baseline')
+        xlabel('Spk min(c1,c2)/A')
+    subplot(3,4,8)
+        scatter_reg(jay_spk(indDoG),gOSI_all(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Spiking gOSI')
+        xlabel('Spk min(c1,c2)/A')
+
+    subplot(3,4,9)
+        scatter_reg(jay(indDoG),amp_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc amplitude')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,10)
+        scatter_reg(jay(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc range')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,11)
+        scatter_reg(jay(indDoG),b_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc baseline')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,12)
+        scatter_reg(jay(indDoG),gOSI_all(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Spiking gOSI')
+        xlabel('FFT min(c1,c2)/A')
+print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_minimumComponentResp.pdf'), '-dpdf', '-bestfit')
+
+ 
+
+figure;
+    subplot(3,4,1)
+        scatter_reg(jay_RF(indDoG),fft_plaidAmp_range_RF(indDoG),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT pref dir range')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,2)
+        scatter_reg(jay_RF(indDoG),fft_plaidAmp_mean_RF(indDoG),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT pref dir mean')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,3)
+        scatter_reg(jay_RF(indDoG),OSI_fftAll(indDoG)',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT gOSI pref')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,4)
+        scatter_reg(jay_RF(indDoG),OSI_fft(indDoG)',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('FFT gOSI 0.05')
+        xlabel('FFT min(c1,c2)/A')
+
+    subplot(3,4,9)
+        scatter_reg(jay_RF(indDoG),amp_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc amplitude')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,10)
+        scatter_reg(jay_RF(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc range')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,11)
+        scatter_reg(jay_RF(indDoG),b_all(cellsIdx(indDoG)),10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Zp-Zc baseline')
+        xlabel('FFT min(c1,c2)/A')
+    subplot(3,4,12)
+        scatter_reg(jay_RF(indDoG),gOSI_all(cellsIdx(indDoG))',10)
+        axis square; set(gca,'TickDir','out','FontSize',8)
+        ylabel('Spiking gOSI')
+        xlabel('FFT min(c1,c2)/A')
+print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_minimumComponentResp_RF.pdf'), '-dpdf', '-bestfit')
+
+
+
+
+
 figure;
     subplot 331
-        scatter_reg(OSI_dog_fft(indDoG),PCI_range(cellsIdx(indDoG)),20)
+        scatter_reg(OSI_dog_fft(indDoG),amp_all(cellsIdx(indDoG))',20)
         set(gca,'TickDir','out'); axis square; box off
-        ylabel('Zp-Zc range')
+        ylabel('Zp-Zc amplitude')
         xlabel('STA gOSI (0.05)')
         % xlim([0 1])
         % ylim([0 1])
@@ -772,9 +993,9 @@ figure;
         % xlim([0 1])
         % ylim([0 1])    
    subplot 333
-        scatter_reg(OSI_dog_fftAll(indDoG),PCI_range(cellsIdx(indDoG)),20)
+        scatter_reg(OSI_dog_fftAll(indDoG),amp_all(cellsIdx(indDoG))',20)
         set(gca,'TickDir','out'); axis square; box off
-        ylabel('Zp-Zc range')
+        ylabel('Zp-Zc amplitude')
         xlabel('STA gOSI (pref SF)')
         % xlim([0 1])
         % ylim([0 1])
@@ -786,9 +1007,9 @@ figure;
         % xlim([0 1])
         % ylim([0 1])
     subplot 335
-        scatter_reg(OSI_powerMinSub(indDoG),PCI_range(cellsIdx(indDoG)),20)
+        scatter_reg(OSI_powerMinSub(indDoG),amp_all(cellsIdx(indDoG))',20)
         set(gca,'TickDir','out'); axis square; box off
-        ylabel('Zp-Zc range')
+        ylabel('Zp-Zc amplitude')
         xlabel('STA gOSI (0.05)')
         subtitle('power not mag, min sub')
         % xlim([0 1])
@@ -803,9 +1024,9 @@ figure;
         % ylim([0 1]) 
 
     subplot 338
-        scatter_reg(gOSI_all(cellsIdx(indDoG)),PCI_range(cellsIdx(indDoG)),20)
+        scatter_reg(gOSI_all(cellsIdx(indDoG)),amp_all(cellsIdx(indDoG))',20)
         set(gca,'TickDir','out'); axis square; box off
-        ylabel('Zp-Zc range')
+        ylabel('Zp-Zc amplitude')
         xlabel('gOSI spiking')
     subplot 339
         scatter_reg(gOSI_all(cellsIdx(indDoG)),b_all(cellsIdx(indDoG))',20)
@@ -815,6 +1036,40 @@ figure;
 print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_summary_gOSIFFT_ZmeanZmod.pdf'), '-dpdf', '-bestfit')
     
 
+
+
+figure;
+    subplot 331
+        scatter_reg(OSI_dog_fft(indDoG_F1),amp_all(cellsIdx(indDoG_F1))',20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc amplitude')
+        xlabel('STA gOSI (0.05)')
+        % xlim([0 1])
+        % ylim([0 1])
+    subplot 332
+        scatter_reg(OSI_dog_fft(indDoG_F1),b_all(cellsIdx(indDoG_F1))',20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc baseline')
+        xlabel('STA gOSI (0.05)')
+        % xlim([0 1])
+        % ylim([0 1])    
+   subplot 333
+        scatter_reg(OSI_dog_fftAll(indDoG_F1),amp_all(cellsIdx(indDoG_F1))',20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc amplitude')
+        xlabel('STA gOSI (pref SF)')
+        % xlim([0 1])
+        % ylim([0 1])
+    subplot 334
+        scatter_reg(OSI_dog_fftAll(indDoG_F1),b_all(cellsIdx(indDoG_F1))',20)
+        set(gca,'TickDir','out'); axis square; box off
+        ylabel('Zp-Zc baseline')
+        xlabel('STA gOSI (pref SF)')
+        % xlim([0 1])
+        % ylim([0 1])
+sgtitle('F1F0 > 1')
+print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_summary_gOSIFFT_ZmeanZmod_F1over1.pdf'), '-dpdf', '-bestfit')
+    
 
 
 
@@ -933,21 +1188,26 @@ figure;
         ylabel('amplitude');
         xlabel('aspect ratio (tau)')
     subplot(3,3,5)
+        scatter_reg(dog_AR(indDoG)',PCI_range(cellsIdx(indDoG)),12)
+        set(gca,'TickDir','out'); box off
+        ylabel('Zp-Zc range');
+        xlabel('aspect ratio (tau)')
+    subplot(3,3,6)
         scatter_reg(dog_sizeC(indDoG)',baseline,12)
         set(gca,'TickDir','out'); box off
         ylabel('baseline'); 
         xlabel('size center')
-    subplot(3,3,6)
+    subplot(3,3,7)
         scatter_reg(dog_sizeC(indDoG)',amplitude,12)
         set(gca,'TickDir','out'); box off
         ylabel('amplitude'); 
         xlabel('size center')
-    subplot(3,3,7)
+    subplot(3,3,8)
         scatter_reg(dog_sizeS(indDoG)',baseline,12)
         set(gca,'TickDir','out'); box off
         ylabel('baseline'); 
         xlabel('size surround')
-    subplot(3,3,8)
+    subplot(3,3,9)
         scatter_reg(dog_sizeS(indDoG)',amplitude,12)
         set(gca,'TickDir','out'); box off
         ylabel('amplitude'); 

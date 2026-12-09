@@ -1,7 +1,7 @@
 
 clear all; clc; close all
 
-expt = 'elf1';
+expt = 'har2';
 runloc = 1;   % Where is this script being run? 1 == Hubel, 2 == Wiesel
 % res = 'LR';
 
@@ -164,18 +164,18 @@ end
 
 load(fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas',['marmosetV1_' expt],['randDirFourPhase_CrossOri_marmosetV1_' expt '_fitsSG.mat']))
 
-ind_DS = intersect(find(DSI>0.25),find(g_dsi>0.2));
+ind_DS = find(g_dsi>0.2);
     [DSIstruct_new] = getDSIstruct_new(avg_resp_dir);
     gratResp        = DSIstruct_new.resp;
     maxGratResp     = max(gratResp,[],2);
     minGratResp     = min(gratResp,[],2);
-ind_peakFRmin   = find(maxGratResp>1);
+ind_peakFRmin   = find(maxGratResp>5);
 ind_rangeFRmin  = find(maxGratResp > (abs(minGratResp)*2));
 % ind_FR = intersect(ind_peakFRmin,ind_rangeFRmin);
 ind_FR = ind_peakFRmin;
 
 
-cellsIdx_new = intersect(intersect(ind_DS,resp_ind_dir),ind_FR);
+cellsIdx_new = intersect(ind_DS,ind_FR);
 cellsToPlot = ismember(cellsIdx, cellsIdx_new);   % length(cellsIdx), indexed by position in cellsIdx
 
 
@@ -282,16 +282,17 @@ for ic = 1:nCells
 
     iCell = cellsIdx(ic);
 
-    figure();
-    sgtitle(sprintf('cell %d (idx %d)', iCell, ic), 'FontSize', 10); 
+    figure('Units','inches','Position',[0 0 10 10], 'Color','w');   % bigger, ~square
+    tl = tiledlayout(5,5,'TileSpacing','compact','Padding','compact');
+    title(tl, sprintf('cell %d (idx %d)', iCell, ic), 'FontSize', 10);
 
-    subplot(5,5,1)
+    nexttile(1)
         plot(x, avg_resp_grat_f1dc(iCell,:))
         subtitle('grating tuning','FontSize', 6)
         xlabel('direction','FontSize', 6)
         ylabel('Hz (bl subtracted)','FontSize', 6)
         set(gca,'FontSize',5,'TickDir','out'); box off
-    subplot(5,5,2)
+    nexttile(2)
         data = avg_resp_grat(iCell,:);
         [minVal, ~] = min(data);
             if minVal < 0
@@ -304,14 +305,14 @@ for ic = 1:nCells
         xlabel('direction','FontSize', 6)
         ylabel('Hz (bl subtracted)','FontSize', 6)
         set(gca,'FontSize',5,'TickDir','out'); box off
-    subplot(5,5,3)
+    nexttile(3)
         for im = 1:4
             polarplot([x_rad x_rad(1)], [avg_resp_plaid_f1dc(iCell,:,im) avg_resp_plaid_f1dc(iCell,1,im)],'Color', colors(im,:))
             hold on
         end
         polarplot([x_rad x_rad(1)], [avg_resp_grat_f1dc(iCell,:) avg_resp_grat_f1dc(iCell,1)],'k', 'LineWidth',2) 
         set(gca,'FontSize',5)
-    subplot(5,5,4)
+    nexttile(4)
         for im = 1:4
             scatter(Zc(im,iCell), Zp(im,iCell),8,colors(im,:),'filled')
             hold on
@@ -319,7 +320,7 @@ for ic = 1:nCells
         ylabel('Zp'); ylim([-4 8]);
         xlabel('Zc'); xlim([-4 8]);
         plotZcZpBorders; axis square; set(gca,'TickDir','out')
-    subplot(5,5,5)
+    nexttile(5)
         scatter(phase,PCI(:,iCell),8,'filled'); hold on
         [b_hat_all(iCell,1), amp_hat_all(iCell,1), per_hat_all(iCell,1),pha_hat_all(iCell,1),sse_all(iCell,1),R_square_all(iCell,1)] = sinefit_PCI(deg2rad(phase),PCI(:,iCell));
         yfit_all(iCell,:,1) = b_hat_all(iCell,1)+amp_hat_all(iCell,1).*(sin(2*pi*deg2rad(phase_range)./per_hat_all(iCell,1) + 2.*pi/pha_hat_all(iCell,1)));
@@ -328,7 +329,7 @@ for ic = 1:nCells
         xlim([0 360]); xticks([0 180 360]); set(gca,'TickDir','out')
         text(0.05,0.9,sprintf('R^2 = %.2f',R_square_all(iCell,1)),'Units','normalized','FontSize',5) 
 
-    subplot(5,5,6)
+    nexttile(6)
             imagesc(squeeze(gaus_fits_all(:,:,ic_use))); hold on
             axis square
             colormap(gray)
@@ -337,7 +338,7 @@ for ic = 1:nCells
             set(gca,'xtick',[]); set(gca,'xticklabel',[])
             set(gca,'ytick',[]); set(gca,'yticklabel',[])
             subtitle('2d gaussian fit')
-    subplot(5,5,7)
+    nexttile(7)
             imagesc(squeeze(dog_fits_all(:,:,ic_use))); hold on
             axis square
             colormap(gray)
@@ -350,7 +351,7 @@ for ic = 1:nCells
     for it = 1:5
 
         data = squeeze(averageImageZscoreLR(ic,it,:,:));
-        subplot(5,5,it+10)
+        nexttile(it+10)
             imagesc(data); hold on
             axis square
             colormap(gray)
@@ -373,7 +374,7 @@ for ic = 1:nCells
 
 
         data = squeeze(averageImageZscoreThresh(ic,it,:,:));
-        subplot(5,5,it+15)
+        nexttile(it+15)
             imagesc(data); hold on
             axis square
             colormap(gray)
@@ -394,7 +395,7 @@ for ic = 1:nCells
             end
         if exist('averageImageZscoreHR','var')
             data = squeeze(averageImageZscoreHR(ic,it,:,:));
-            subplot(5,5,it+20)
+            nexttile(it+20)
                 imagesc(data); hold on
                 axis square
                 colormap(gray)

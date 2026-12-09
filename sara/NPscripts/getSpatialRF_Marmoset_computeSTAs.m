@@ -9,7 +9,7 @@ clear all; close all; clc
 
 expt = 'elf3';
 runloc = 1;   % Where is this script being run? 1 == Hubel, 2 == Wiesel
-res = 'HR';
+res = 'LR';
 
 nboots = 100;
 beforeSpike = [0.15 0.12 0.09 0.07 0.04]; % Look 40 ms before the spike
@@ -96,9 +96,15 @@ end
 
 load(fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas',['marmosetV1_' expt], ['randDirFourPhase_CrossOri_marmosetV1_' expt '_fitsSG.mat']))
 
-ind_DS = intersect(find(DSI>0.25),find(g_dsi>0.2));
+[DSIstruct_new] = getDSIstruct_new(avg_resp_dir);
+    gDSI_all        = [DSIstruct_new.gDSI];
+    gratResp        = DSIstruct_new.resp;
+    [maxGratResp, maxGratRespInd]     = max(gratResp,[],2);
+ind_peakFRmin   = find(maxGratResp>5);
 
-cellsIdx = intersect(ind_DS, resp_ind_dir);
+ind_DS = find(gDSI_all>0.2);
+
+cellsIdx = intersect(intersect(ind_DS,ind_peakFRmin), resp_ind_pref);
 nCells  = length(cellsIdx);
 
 

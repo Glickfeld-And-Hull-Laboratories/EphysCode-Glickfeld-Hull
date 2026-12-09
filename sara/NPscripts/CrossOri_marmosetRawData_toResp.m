@@ -1,20 +1,15 @@
-
-clear all; close all; clc
-
 %goal: load what Nicholas sent and turn into resp variable
-
    % Load data from experiment. Each experiment file contains one
     % variable, resp, that is nCells by nDir by nPhase by Grating/Plaid by
     % nTrials by Time (in 10 ms bins). For example, 310x12x4x2x13x120.
     % Grating type only has the first phase filled in.
 
+clear all; close all; clc
+
 iexp    = 1;
 runloc  = 1;    % Where is this script being run? 1 == Hubel, 2 == Wiesel
-
-%%
-
-expts = {'g01'};
-%expts = {'g01','g06','g12','g17','tss2','tss4','tss6','tss7','elf1','elf3'};
+expts = {'g12'};
+%expts = {'g01','g06','g12','g17','tss2','tss4','tss6','tss7','elf1','elf3', 'har1','har2'};
 
 if runloc == 1    % Hubel
     dirBase = '\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_staff';
@@ -27,10 +22,10 @@ end
 % Create path to neuropixel data
     dataPath = fullfile(dirBase,'home','sara','Data','fromNicholas','CrossOri_randDirFourPhase_V1_marmoset_LFP', expts{iexp});
     cd(dataPath)
-
     
 % Load Stimulus On times
     load(fullfile(pwd,['stimdef_' expts{iexp} '.mat']))
+unique(stimdef(:,6))
 
     % Loads  stimdef   -  [nTrials x  6 stim features]
     % (stimulus info from Nicholas)
@@ -143,6 +138,7 @@ end
         'CrossOri_randDirFourPhase_V1_marmoset', ...
         [expts{iexp} '.mat']), ...
     'resp');
+
 
 
 %% plot grating rasters

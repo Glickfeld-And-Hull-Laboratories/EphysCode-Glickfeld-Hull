@@ -22,7 +22,7 @@ end
 %%
 
 res = 'LR';
-load(fullfile(dirBase, 'sara', 'Analysis', 'Neuropixel', 'marmosetFromNicholas', 'spatialRFs', ['elf3_spatialRFs_Wiesel_' res '.mat']))
+load(fullfile(dirBase, 'sara', 'Analysis', 'Neuropixel', 'marmosetFromNicholas', 'spatialRFs', ['har2_spatialRFs_Wiesel_' res '.mat']))
 
     % ==== vv DELETE THIS IF USING ALL CELLS vv ====
     averageImagesAll_original = averageImagesAll;
@@ -95,7 +95,7 @@ maxZSTAlr = max(abs(averageImageZscoreLR(:)));
 nCells = size(averageImagesAllLR,1);
 
 
-pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','elf3-STAs.pdf');
+pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','har2-STAs.pdf');
 
 for ic = 1:nCells
 
@@ -251,7 +251,7 @@ ind_sigRF = sum(cells_sigRFbyTime_On,2)+sum(cells_sigRFbyTime_Off,2);
 %%
 % plot threshold images
 
-pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','elf3-STAs_LR_zthreshold.pdf');
+pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','har2-STAs_LR_zthreshold.pdf');
 
 for ic = 1:nCells
 
@@ -348,7 +348,7 @@ ind_sigRF = sum(cells_sigRFbyTime_On,2)+sum(cells_sigRFbyTime_Off,2);
 
 % plot threshold images
 
-pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','elf1-STAs_HR_zthreshold.pdf');
+pdfFile = fullfile(dirBase,'sara','Analysis','Neuropixel','marmosetFromNicholas','spatialRFs','har2-STAs_HR_zthreshold.pdf');
 
 for ic = 170:179
 
