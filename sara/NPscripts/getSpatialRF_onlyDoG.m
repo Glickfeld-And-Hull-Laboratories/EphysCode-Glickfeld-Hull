@@ -744,7 +744,7 @@ subplot 221
 
 figure;
     subplot 331
-        scatter_reg(fft_plaidAmp_range(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        scatter_reg(fft_plaidAmp_range(indDoG),PCI_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         xlabel('plaid amp range (PO FFT)')
         ylabel('Zp-Zc range')
@@ -770,7 +770,7 @@ figure;
         ylabel('Zp-Zc amplitude')
         xlabel('mod in plaid spk amp (PO spk)')
     subplot 336
-        scatter_reg(R_plaid_spk(cellsIdx(indDoG)),PCI_range(cellsIdx(indDoG))',10)
+        scatter_reg(R_plaid_spk(cellsIdx(indDoG)),PCI_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc range')
         xlabel('mod in plaid spk amp (PO spk)')
@@ -890,7 +890,7 @@ figure;
         ylabel('Spk pref dir range')
         xlabel('Spk min(c1,c2)/A')
     subplot(3,4,6)
-        scatter_reg(jay_spk(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        scatter_reg(jay_spk(indDoG),PCI_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc range')
         xlabel('Spk min(c1,c2)/A')
@@ -911,7 +911,7 @@ figure;
         ylabel('Zp-Zc amplitude')
         xlabel('FFT min(c1,c2)/A')
     subplot(3,4,10)
-        scatter_reg(jay(indDoG),PCI_range(cellsIdx(indDoG))',10)
+        scatter_reg(jay(indDoG),PCI_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc range')
         xlabel('FFT min(c1,c2)/A')
@@ -929,49 +929,48 @@ print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\'
 
  
 
+
 figure;
-    subplot(3,4,1)
-        scatter_reg(jay_RF(indDoG),fft_plaidAmp_range_RF(indDoG),10)
+
+    subplot(3,3,1)
+        scatter_reg(jay(indDoG),R_plaid_spk(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
-        ylabel('FFT pref dir range')
+        ylabel('spk pref dir amplitude')
         xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,2)
-        scatter_reg(jay_RF(indDoG),fft_plaidAmp_mean_RF(indDoG),10)
+    subplot(3,3,2)
+        scatter_reg(jay(indDoG),Plaid_spk_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
-        ylabel('FFT pref dir mean')
+        ylabel('spk pref dir range')
         xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,3)
-        scatter_reg(jay_RF(indDoG),OSI_fftAll(indDoG)',10)
+    subplot(3,3,3)
+        scatter_reg(jay(indDoG),b_plaid_spk(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
-        ylabel('FFT gOSI pref')
-        xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,4)
-        scatter_reg(jay_RF(indDoG),OSI_fft(indDoG)',10)
-        axis square; set(gca,'TickDir','out','FontSize',8)
-        ylabel('FFT gOSI 0.05')
+        ylabel('spk pref dir baseline')
         xlabel('FFT min(c1,c2)/A')
 
-    subplot(3,4,9)
-        scatter_reg(jay_RF(indDoG),amp_all(cellsIdx(indDoG)),10)
+    subplot(3,3,4)
+        scatter_reg(jay(indDoG),amp_all(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc amplitude')
         xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,10)
-        scatter_reg(jay_RF(indDoG),PCI_range(cellsIdx(indDoG))',10)
+    subplot(3,3,5)
+        scatter_reg(jay(indDoG),PCI_range(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc range')
         xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,11)
-        scatter_reg(jay_RF(indDoG),b_all(cellsIdx(indDoG)),10)
+    subplot(3,3,6)
+        scatter_reg(jay(indDoG),b_all(cellsIdx(indDoG)),10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Zp-Zc baseline')
         xlabel('FFT min(c1,c2)/A')
-    subplot(3,4,12)
-        scatter_reg(jay_RF(indDoG),gOSI_all(cellsIdx(indDoG))',10)
+    subplot(3,3,7)
+        scatter_reg(jay(indDoG),gOSI_all(cellsIdx(indDoG))',10)
         axis square; set(gca,'TickDir','out','FontSize',8)
         ylabel('Spiking gOSI')
         xlabel('FFT min(c1,c2)/A')
-print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_minimumComponentResp_RF.pdf'), '-dpdf', '-bestfit')
+print(fullfile('\\duhs-user-nc1.dhe.duke.edu\dusom_glickfeldlab\All_Staff\home\', 'sara', 'Analysis', 'Neuropixel','CrossOri', 'randDirFourPhase','mouse_RFs', 'spatialRFs_zscore_DoGfits_minimumComponentResp_ComparedToSpiking.pdf'), '-dpdf', '-bestfit')
+
+ 
 
 
 

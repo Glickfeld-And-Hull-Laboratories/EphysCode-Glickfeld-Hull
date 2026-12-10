@@ -79,7 +79,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
                             avg_resp_dir_f1dc(ic,id,ip,is,2) = std(peak_trl(ic,id,ip,is,1:nT2),0,5, 'omitnan')/sqrt(nT2); % SEM
                             avg_resp_dir_f1(ic,id,ip,is,1)   = mean(peak_trl_f1(ic,id,ip,is,1:nT2),5, 'omitnan');
                             avg_resp_dir_dc(ic,id,ip,is,1)   = mean(peak_trl_dc(ic,id,ip,is,1:nT2),5, 'omitnan');
-                            avg_resp_dir(ic,id,ip,is,:)      = avg_resp_dir_dc(ic,id,ip,is,:);   % was _f1dc
+                            avg_resp_dir(ic,id,ip,is,:)      = avg_resp_dir_f1dc(ic,id,ip,is,:);   % was _f1dc
                         else
                             % Compute mean and SEM for response period
                             avg_resp_dir(ic,id,ip,is,1) = mean(sum(resp{ic,id,ip,is}, 2)); % Avg response in Hz
@@ -124,7 +124,7 @@ function get12Dir4PhaseFits(resp,base, exptStruct, goodUnitStruct, doPlot)
 
         % Subtract from avg_resp_dir for this cell across all conditions
         % (avg_resp_dir_f1dc is left untouched)
-        if doBaselineSubtraction
+        if doBaselineSubtraction 
             avg_resp_dir(ic,:,:,:,1) = avg_resp_dir(ic,:,:,:,1) - mean_base_all(ic);
         end
     end
