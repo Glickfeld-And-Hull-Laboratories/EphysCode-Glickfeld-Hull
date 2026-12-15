@@ -462,6 +462,16 @@ if ~isempty(staID) && ~isempty(respID)
 elseif isfield(P,'cellsSelected') && numel(P.cellsSelected)==nSTA
     staIdx = (1:nSTA)'; respIdx = P.cellsSelected(:); cellID = respIdx;
     method = "saved cellsSelected";
+elseif ~isempty(staID) && isnumeric(staID) && isvector(staID) && ...
+        numel(staID)==nSTA && ...
+        all(isfinite(staID(:))) && ...
+        all(staID(:)>=1 & staID(:)<=nResp) && ...
+        all(staID(:)==round(staID(:)))
+
+    staIdx = (1:nSTA)';
+    respIdx = double(staID(:));
+    cellID = staID(:);
+    method = "saved fittedCellIDs as original response indices";
 elseif canRebuildCellsSelected(P)
     cellsSelected = rebuildCellsSelected(P);
     assert(numel(cellsSelected)==nSTA, ...
