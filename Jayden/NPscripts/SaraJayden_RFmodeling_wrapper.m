@@ -39,10 +39,11 @@ idxInt      = intersect(indRF_pix, indRF_con);  % both mask and contrast method
 idxMask     = setdiff(indRF_pix, indRF_con); % mask method only
 idxCon      = setdiff(indRF_con,indRF_pix); % contrast method only
 
-ind         = intersect(resp_ind_dir_all, find(DSI_all>.5));
+ind         = intersect(resp_ind_dir_all, find(DSI_all>0));
 ind_DS      = intersect(idxInt,ind); % visually responsive and direction-selective
 % Use visually responsive cells with reliable RFs.
-cellsSelected = intersect(idxInt, ind);
+cellsSelected = idxInt;
+
 
 if debugMode
     assert(ismember(debugCell, cellsSelected), ...
